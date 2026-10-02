@@ -3,8 +3,16 @@
 紙で描いた図面を取り込み、**版（Rev.）を重ねて比較**し、**図面上の位置を指した指摘**と
 **全員で書き換えられる赤入れレイヤー**で検図するツール。単一 HTML ファイルの Claude Artifact として動きます。
 
-公開先: <https://claude.ai/code/artifact/62548467-785f-48d4-a266-2c36d674377b>
-使い方ガイド: <https://claude.ai/code/artifact/26bfd326-e5f4-45a3-af4f-055464f033b2>（`guide.html`）
+## 公開先
+
+| | リンク | 公開状態 |
+| --- | --- | --- |
+| アプリ本体 | <https://claude.ai/artifact/D9FSurdkX5S7vpxvvfSP22> | リンクを知っていれば閲覧可 |
+| 使い方ガイド | <https://claude.ai/artifact/5nXWQ64Y4no8e1XTCZREk1> | 非公開（共有された人のみ） |
+
+Claude Artifact として動かしています。図面と指摘の保存にアーティファクト実行環境の
+データベースを使うため、Vercel などの静的ホスティングにそのまま置いても動きません。
+自前のサーバーで動かす場合は下の「自前で動かす（Docker）」を参照してください。
 
 ## 画面構成
 
