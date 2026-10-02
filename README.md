@@ -5,14 +5,21 @@
 
 ## 公開先
 
-| | リンク | 公開状態 |
+| | リンク | 入り方 |
 | --- | --- | --- |
-| アプリ本体 | <https://claude.ai/artifact/D9FSurdkX5S7vpxvvfSP22> | リンクを知っていれば閲覧可 |
-| 使い方ガイド | <https://claude.ai/artifact/5nXWQ64Y4no8e1XTCZREk1> | 非公開（共有された人のみ） |
+| Claude Artifact（本体） | <https://claude.ai/artifact/D9FSurdkX5S7vpxvvfSP22> | リンクを知っていれば開ける |
+| 使い方ガイド | <https://claude.ai/artifact/5nXWQ64Y4no8e1XTCZREk1> | 共有された人のみ |
+| Vercel（自前ホスト） | <https://drawing-hub-eight.vercel.app> | 合言葉 |
+| Docker | `docker compose up -d` → <http://localhost:8080> | 合言葉 |
 
-Claude Artifact として動かしています。図面と指摘の保存にアーティファクト実行環境の
-データベースを使うため、Vercel などの静的ホスティングにそのまま置いても動きません。
-自前のサーバーで動かす場合は下の「自前で動かす（Docker）」を参照してください。
+同じ `index.html` が3つの環境で動きます。アプリが使う `window.claude`
+（文書ストア・ファイル保管・ダウンロード・AI）を、環境ごとに別の実装が提供する作りです。
+
+| 環境 | 文書と図面の保存先 |
+| --- | --- |
+| Claude Artifact | アーティファクト実行環境のデータベース |
+| Vercel | Vercel Blob（`server/store-blob.mjs`） |
+| Docker | コンテナのボリューム上のファイル（`server/store-fs.mjs`） |
 
 ## 画面構成
 
@@ -188,6 +195,21 @@ http://localhost:8080 を開いて合言葉を入れれば使えます。
 docker run --rm -v drawing-hub-data:/data -v "$PWD:/out" alpine tar czf /out/drawing-hub-backup.tgz -C /data .
 ```
 
+### Vercel に出す場合
+
+```bash
+vercel link --project drawing-hub
+vercel blob create-store drawing-hub --access private --yes   # BLOB_READ_WRITE_TOKEN が入る
+vercel env add SESSION_SECRET production      # 以下は値を標準入力から
+vercel env add EDITOR_PASSWORD production
+vercel env add VIEWER_PASSWORD production
+vercel deploy --prod
+```
+
+Blob ストアは非公開で作り、図面の実体はサーバー側がトークンを付けて取得して
+ブラウザへ中継します（`/_blob/<id>`）。blob の URL が外へ出ないので、
+非公開の工事の図面を URL 直叩きで取られることはありません。
+
 ### 公開するときに必ずやること
 
 - **HTTPS の後ろに置く。** 合言葉が平文で流れます。Caddy や nginx でリバースプロキシを立て、
@@ -200,11 +222,19 @@ docker run --rm -v drawing-hub-data:/data -v "$PWD:/out" alpine tar czf /out/dra
 ### 構成
 
 ```
-Dockerfile / docker-compose.yml   … node:22-alpine、依存パッケージなし
-server/server.mjs                 … 文書ストア・アセット・認証・AI中継
-server/shim.js                    … ブラウザに配る window.claude の実装
-index.html / guide.html           … アーティファクト版と同一ファイル
+server/core.mjs        … リクエスト処理の本体（認証・文書・ファイル・AI中継）
+server/store-fs.mjs    … 保存先: ファイルシステム（Docker）
+server/store-blob.mjs  … 保存先: Vercel Blob（サーバーレス）
+server/server.mjs      … Docker 用の起動口（http サーバー）
+server/shim.js         … ブラウザに配る window.claude の実装
+api/index.mjs          … Vercel の関数エントリ
+index.html / guide.html … アーティファクト版と同一ファイル
 ```
+
+保存先は `store` インターフェース越しに差し替えます。Docker は 1 プロセスなので
+文書をまとめて 1 枚の JSON に持ちますが、サーバーレスでは状態を持てないため
+**文書 1 件につき blob 1 つ**にしています。1 枚にまとめると、同時に別の文書を
+書いたときに互いを潰してしまうためです。
 
 サーバーは `index.html` をリクエストのたびに読み、アーティファクト実行環境と同じ
 HTML スケルトンで包んで返します。アプリ本体を更新したら、コンテナを再起動するだけで反映されます。

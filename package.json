@@ -1,0 +1,10 @@
+{
+  "name": "drawing-hub",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "建築図面のレビュー基盤",
+  "scripts": { "start": "node server/server.mjs" },
+  "dependencies": { "@vercel/blob": "^2.0.0" },
+  "engines": { "node": ">=20" }
+}
