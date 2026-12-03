@@ -8,7 +8,8 @@ const cfg = {
   editorPassword: process.env.EDITOR_PASSWORD || "",
   viewerPassword: process.env.VIEWER_PASSWORD || "",
   aiKey: process.env.ANTHROPIC_API_KEY || "",
-  aiModel: process.env.ANTHROPIC_MODEL || "claude-opus-5"
+  aiModel: process.env.ANTHROPIC_MODEL || "claude-opus-5",
+  openAccess: process.env.OPEN_ACCESS || ""
 };
 const handler = createHandler({
   store: blobStore(process.env.BLOB_READ_WRITE_TOKEN),
@@ -16,7 +17,7 @@ const handler = createHandler({
   rootDir: path.join(process.cwd())
 });
 export default function (req, res) {
-  if (!cfg.secret || !cfg.editorPassword) {
+  if (!cfg.secret || (!cfg.editorPassword && !cfg.openAccess)) {
     res.statusCode = 500;
     return res.end("SESSION_SECRET and EDITOR_PASSWORD must be set in the project's environment variables.");
   }

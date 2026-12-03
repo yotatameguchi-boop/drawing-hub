@@ -11,10 +11,11 @@ const cfg = {
   editorPassword: process.env.EDITOR_PASSWORD || "",
   viewerPassword: process.env.VIEWER_PASSWORD || "",
   aiKey: process.env.ANTHROPIC_API_KEY || "",
-  aiModel: process.env.ANTHROPIC_MODEL || "claude-opus-5"
+  aiModel: process.env.ANTHROPIC_MODEL || "claude-opus-5",
+  openAccess: process.env.OPEN_ACCESS || ""
 };
 if (!cfg.secret) { console.error("SESSION_SECRET is required"); process.exit(1); }
-if (!cfg.editorPassword) { console.error("EDITOR_PASSWORD is required"); process.exit(1); }
+if (!cfg.editorPassword && !cfg.openAccess) { console.error("EDITOR_PASSWORD is required"); process.exit(1); }
 
 const DATA = process.env.DATA_DIR || "/data";
 const PORT = +(process.env.PORT || 8080);
