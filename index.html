@@ -273,6 +273,16 @@ const VH=()=>1000*ratioOf();
 const marks3D=()=>S.marks.filter(m=>m.view==="3d");
 const openCount=()=>S.marks.filter(m=>m.status!=="done").length;
 function need(){if(!S.db){toast("共有バックエンドに接続していません");return false;}return true;}
+/* 保存に失敗したとき、利用者に何が起きたかを伝える。
+   黙って固まるのが一番困るので、必ず文言を出してボタンを戻す。 */
+function saveError(e){
+  const c=e&&e.code;
+  if(c==="storage_unavailable")return "保存できませんでした。図面の保管領域が停止しています（管理者に連絡してください）";
+  if(c==="revoked"||c==="not_authenticated")return "接続が切れました。ページを開き直してください";
+  if(c==="too_large")return "ファイルが大きすぎます";
+  if(c==="invalid_argument")return "この操作は許可されていません";
+  return "保存できませんでした"+(e&&e.message?`（${e.message}）`:"");
+}
 
 /* ============ router ============ */
 const R={stack:[{s:"home",o:{}}]};
@@ -1605,8 +1615,10 @@ SCREENS.mark={
     $$("[data-st]",st).forEach(b=>b.onclick=async()=>{
       if(!need())return;
       const was=(m.status||"open")==="done",now=b.dataset.st==="done";
-      await S.db.doc(`${dwgPath()}/marks/${m.id}`).update({status:b.dataset.st,
-        resolvedBy:now?(S.me||"名無し"):null,resolvedAt:now?nowISO():null});
+      try{
+        await S.db.doc(`${dwgPath()}/marks/${m.id}`).update({status:b.dataset.st,
+          resolvedBy:now?(S.me||"名無し"):null,resolvedAt:now?nowISO():null});
+      }catch(err){ toast(saveError(err)); return; }
       if(was!==now)await bumpOpen(now?-1:1);
     });
 
@@ -1620,7 +1632,9 @@ SCREENS.mark={
     $("#me",asg).onclick=()=>{$("#asg",asg).value=S.me||"";};
     $("#sv",asg).onclick=async()=>{
       if(!need())return;
-      await S.db.doc(`${dwgPath()}/marks/${m.id}`).update({assignee:$("#asg",asg).value.trim(),due:$("#due",asg).value||""});
+      try{
+        await S.db.doc(`${dwgPath()}/marks/${m.id}`).update({assignee:$("#asg",asg).value.trim(),due:$("#due",asg).value||""});
+      }catch(err){ toast(saveError(err)); return; }
       toast("担当と期限を保存しました");
     };
 
@@ -1634,7 +1648,9 @@ SCREENS.mark={
     $("#sr",btns).onclick=async()=>{
       if(!need())return;
       const t=$("#rb",rp).value.trim();if(!t)return;
-      await S.db.doc(`${dwgPath()}/marks/${m.id}`).update({replies:[...(m.replies||[]),{by:S.me||"名無し",text:t,at:nowISO()}]});
+      try{
+        await S.db.doc(`${dwgPath()}/marks/${m.id}`).update({replies:[...(m.replies||[]),{by:S.me||"名無し",text:t,at:nowISO()}]});
+      }catch(err){ toast(saveError(err)); return; }
     };
     $("#dl",btns).onclick=async()=>{
       if(!need())return;
@@ -2338,8 +2354,10 @@ SCREENS.refs={
     b.onclick=async()=>{
       if(!need())return;
       const ids=$$("input[type=checkbox]",c).filter(x=>x.checked).map(x=>x.value);
-      await S.db.doc(dwgPath()).update({refIds:ids,
-        refs:ids.map(id=>{const o=S.drawings.find(x=>x.id===id);return o?{id,no:o.no,title:o.title}:{id};})});
+      try{
+        await S.db.doc(dwgPath()).update({refIds:ids,
+          refs:ids.map(id=>{const o=S.drawings.find(x=>x.id===id);return o?{id,no:o.no,title:o.title}:{id};})});
+      }catch(err){ toast(saveError(err)); return; }
       toast(`関連図面を ${ids.length} 件設定しました`);back();
     };
     h.appendChild(b);
@@ -2379,8 +2397,10 @@ SCREENS.review={
     const b=el("button","btn primary wide","検図結果を記録する");
     b.onclick=async()=>{
       if(!need())return;
-      await S.db.doc(dwgPath()).update({status:res==="要修正"?"修正中":"検図済",
-        review:{result:res,by:S.me||"名無し",at:nowISO(),note:$("#rn",f).value.trim(),rev:(curRev()||{}).rev||""}});
+      try{
+        await S.db.doc(dwgPath()).update({status:res==="要修正"?"修正中":"検図済",
+          review:{result:res,by:S.me||"名無し",at:nowISO(),note:$("#rn",f).value.trim(),rev:(curRev()||{}).rev||""}});
+      }catch(err){ toast(saveError(err)); return; }
       toast(`検図結果「${res}」を記録しました`);back();
     };
     h.appendChild(b);
@@ -2418,9 +2438,12 @@ SCREENS.newdrawing={
       const no=$("#n",c).value.trim(),title=$("#t",c).value.trim();
       if(!no||!title){toast("図面番号と図面名称を入力してください");return;}
       b.disabled=true;
-      const ref=await S.db.collection(`${base()}/drawings`).add({no,title,discipline:$("#d",c).value,
-        kind:$("#k",c).value,scale:$("#s",c).value.trim(),status:"作図中",lastRev:"—",openCount:0,
-        by:S.me||"名無し",createdAt:nowISO()});
+      let ref;
+      try{
+        ref=await S.db.collection(`${base()}/drawings`).add({no,title,discipline:$("#d",c).value,
+          kind:$("#k",c).value,scale:$("#s",c).value.trim(),status:"作図中",lastRev:"—",openCount:0,
+          by:S.me||"名無し",createdAt:nowISO()});
+      }catch(err){ b.disabled=false; toast(saveError(err)); return; }
       pickDrawing(ref.id);toast("図面を登録しました");
       R.stack=[{s:"home",o:{}},{s:"drawing",o:{}}];paint();
     };
@@ -2461,8 +2484,10 @@ SCREENS.newproject={
       if(vis==="private"&&!S.editor){toast("プライベートの作成には編集権限が必要です");return;}
       b.disabled=true;
       const id=uid("p-");
-      await S.db.doc(`${vis==="private"?"vault":"projects"}/${id}`).set({id,name,code:$("#c",c).value.trim(),
-        phase:$("#p",c).value,visibility:vis,by:S.me||"名無し",createdAt:nowISO()});
+      try{
+        await S.db.doc(`${vis==="private"?"vault":"projects"}/${id}`).set({id,name,code:$("#c",c).value.trim(),
+          phase:$("#p",c).value,visibility:vis,by:S.me||"名無し",createdAt:nowISO()});
+      }catch(err){ b.disabled=false; toast(saveError(err)); return; }
       S.pid=id;toast("プロジェクトを作成しました");home();
     };
     h.appendChild(b);

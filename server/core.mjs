@@ -265,7 +265,14 @@ ${inner}
       return text(res, 404, "not found");
     } catch (e) {
       console.error(e);
-      if (!res.headersSent) json(res, 500, { error: "server_error" });
+      if (res.headersSent) return;
+      // 保管領域そのものが落ちているときは、それと分かる形で返す。
+      // 画面側はこのコードを見て「保管領域が停止しています」と出す。
+      const kind = String((e && e.name) || "") + " " + String((e && e.message) || "");
+      if (/Blob|blob|store/i.test(kind)) {
+        return json(res, 503, { code: "storage_unavailable", message: "図面の保管領域に接続できません" });
+      }
+      json(res, 500, { error: "server_error", code: "server_error", message: "サーバー側で処理に失敗しました" });
     }
   };
 }
