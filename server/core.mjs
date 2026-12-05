@@ -57,7 +57,13 @@ color:#fff;font-size:15px;font-weight:500;cursor:pointer}
 <input type="password" name="password" placeholder="合言葉" autofocus required>
 <button type="submit">開く</button>${err ? '<div class="err">合言葉が違います。</div>' : ""}</form></body></html>`;
 
+// OPEN_ACCESS を editor / viewer にすると、合言葉を聞かずに全員をその権限として扱う。
+// 人に試してもらう期間だけの一時設定。URL を知っていれば誰でも読み書きできる状態になる。
+const OPEN_ROLE = (v) => (["editor", "viewer"].includes((v || "").trim()) ? v.trim() : null);
+
 export function createHandler({ store, cfg, rootDir }) {
+  const openRole = OPEN_ROLE(cfg.openAccess);
+  if (openRole) console.warn(`[Drawing Hub] OPEN_ACCESS=${openRole} — 合言葉なしで誰でも利用できます`);
   const ROOT = rootDir || process.cwd();
   const MAX_ASSET = 20 * 1024 * 1024;
   const pageCache = {};
@@ -117,7 +123,7 @@ ${inner}
     try {
       const url = new URL(req.url, "http://x");
       const p = url.pathname;
-      const role = roleOf(req);
+      const role = openRole || roleOf(req);
 
       if (p === "/claude-shim.js") {
         let js = null;
@@ -161,7 +167,8 @@ ${inner}
       if (p === "/") return text(res, 200, await page("index.html"), "text/html; charset=utf-8");
       if (p === "/guide") return text(res, 200, await page("guide.html"), "text/html; charset=utf-8");
       if (p === "/api/me") return json(res, 200, {
-        role, caps: { db: true, assets: role === "editor", downloads: true, sample: !!cfg.aiKey }
+        role, open: !!openRole,
+        caps: { db: true, assets: role === "editor", downloads: true, sample: !!cfg.aiKey }
       });
 
       /* ---- 文書ストア ---- */
@@ -258,7 +265,14 @@ ${inner}
       return text(res, 404, "not found");
     } catch (e) {
       console.error(e);
-      if (!res.headersSent) json(res, 500, { error: "server_error" });
+      if (res.headersSent) return;
+      // 保管領域そのものが落ちているときは、それと分かる形で返す。
+      // 画面側はこのコードを見て「保管領域が停止しています」と出す。
+      const kind = String((e && e.name) || "") + " " + String((e && e.message) || "");
+      if (/Blob|blob|store/i.test(kind)) {
+        return json(res, 503, { code: "storage_unavailable", message: "図面の保管領域に接続できません" });
+      }
+      json(res, 500, { error: "server_error", code: "server_error", message: "サーバー側で処理に失敗しました" });
     }
   };
 }
